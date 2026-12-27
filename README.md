@@ -1,89 +1,89 @@
 # TicketPilot: Support Ticket Triage Agent
 
-**SkillMe Internship Program — AI Engineer Track (Week 1)**
+**SkillMe Internship Program — AI Engineer Track (Weeks 1 & 2)**
 
-This repository contains the Week 1 milestone for **TicketPilot**, demonstrating how an LLM moves from answering from memory to calling real Python functions (**tool calling / function calling**) using the **Google Gemini API** (`google-genai` Interactions API).
+TicketPilot is an AI support ticket triage agent built step-by-step using the **Google Gemini API** (`google-genai` Interactions API).
 
-## What Is a Tool Call?
+- **Week 1:** Single tool-calling LLM request (`lookup_order_status` + stretch goal `lookup_customer`).
+- **Week 2:** Multi-tool triage agent with a system prompt, 12 sample tickets (`tickets.json`), a multi-round tool-calling loop, a `max_rounds` safety cap, and human escalation (`escalate_to_human`).
 
-A standard LLM only generates text from its training data — it cannot look up your live orders or database. With **tool calling**, you send the model a list of function schemas (name, description, parameters) alongside the user's message. When the model needs external data, it responds with a structured `function_call` request instead of guessing. Your application executes the matching Python function, sends the result back as a `function_result`, and the model writes a grounded natural-language answer.
+## Architecture (Week 2)
 
 ```mermaid
 flowchart LR
-    U["User Prompt\n'Status of order A123?'"] --> M1["Gemini API\n(with tool schemas)"]
-    M1 -->|"function_call:\nlookup_order_status(order_id='A123')"| A["Python Glue Code\n(main.py)"]
-    A --> T["Tool Function\n(tools.py)"]
-    T -->|"{found: true, status: 'In Transit', ...}"| A
-    A -->|"function_result\n(previous_interaction_id)"| M2["Gemini API"]
-    M2 --> R["Final Grounded Answer"]
+    T["Support Ticket\n(tickets.json)"] --> A["Triage Agent Loop\n(agent.py, max_rounds=5)"]
+    A -->|"classify / lookup /\nrefund / escalate"| R["Tool Registry\n(tools.py)"]
+    R -->|"function_result"| A
+    A -->|"cap hit OR\nno more tool calls"| O["Category + Escalated\n+ Draft Reply"]
 ```
+
+## Toolset
+
+| Tool | Purpose |
+|---|---|
+| `classify_ticket_category(text)` | Classifies ticket as `billing`, `shipping`, `bug`, or `other` via keyword rules |
+| `lookup_order_status(order_id)` | Looks up order shipping status, carrier, tracking number, and ETA |
+| `lookup_customer(email)` | Looks up customer profile and recent order IDs |
+| `check_refund_eligibility(order_id)` | Checks whether an order qualifies for a refund/cancellation/return |
+| `escalate_to_human(reason)` | *(Stretch goal)* Escalates risky/ambiguous tickets to a human specialist |
 
 ## Project Structure
 
 ```text
 .
-├── main.py             # Tool-calling loop, raw response inspection, CLI demo
-├── tools.py            # lookup_order_status, lookup_customer (stretch), JSON schemas
+├── main.py             # Week 1: single/chained tool-calling demo
+├── triage.py           # Week 2: batch triage runner + safety-cap verification
+├── agent.py            # Week 2: multi-round tool-calling loop & system prompt
+├── tools.py            # Shared tool implementations & Gemini JSON schemas
+├── tickets.json        # 12 sample support tickets (billing, shipping, bug, other)
 ├── requirements.txt    # google-genai and python-dotenv
 ├── .env.example        # Safe template for your API key
-├── .gitignore          # Ensures .env and .venv are never committed
+├── .gitignore          # Excludes .env, .venv, and local screenshots
 └── README.md
 ```
 
 ## Setup
 
-1. **Create and activate a virtual environment** (using `uv` or standard `python`):
-
+1. Create & activate a virtual environment (already present if continuing from Week 1):
    ```powershell
    uv venv .venv
-   .\.venv\Scripts\Activate.ps1
-   pip install -r requirements.txt
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
    ```
-
-2. **Get a free Gemini API key** from [Google AI Studio](https://aistudio.google.com/apikey).
-
-3. **Create your `.env` file** from the template (never commit `.env`!):
-
-   ```powershell
-   Copy-Item .env.example .env
-   ```
-
-   Then edit `.env` and replace `your_gemini_api_key_here` with your real key.
+2. Copy `.env.example` to `.env` and add your free key from [Google AI Studio](https://aistudio.google.com/apikey).
 
 ## How to Run
 
-Run all three default demo scenarios (known order, unknown order, and the chained customer + order stretch goal):
+### Week 2 — Multi-Tool Triage Agent
 
+Run the full batch over all 12 tickets in `tickets.json` (uses `gemini-3.5-flash-lite` by default for fast responses):
 ```powershell
-python main.py
+.\.venv\Scripts\python.exe triage.py
 ```
 
-Run a custom question:
-
+Run a single multi-tool ticket (e.g. delayed order refund request `T-102`):
 ```powershell
-python main.py --query "What's the status of order D415?"
+.\.venv\Scripts\python.exe triage.py --ticket-id T-102
 ```
 
-Hide the raw API JSON response if you want shorter output:
-
+Verify the safety cap stops a deliberately confusing ticket:
 ```powershell
-python main.py --no-raw
+.\.venv\Scripts\python.exe triage.py --test-safety-cap --max-rounds 3
 ```
 
-## Sample Data
+### Week 1 — Single Tool-Calling Demo
+```powershell
+.\.venv\Scripts\python.exe main.py --no-raw --model gemini-3.5-flash-lite --query "What's the status of order A123?"
+```
 
-- **Orders (`lookup_order_status`):** `A123` (In Transit), `A124` (Delivered), `B205` (Processing), `B206` (Delivered), `C310` (Cancelled), `D415` (Delayed).
-- **Customers (`lookup_customer`, stretch goal):** `priya.sharma@example.com`, `arjun.mehta@example.com`, `maya.nair@example.com`, `rohan.verma@example.com`, `ananya.rao@example.com`.
+## Week 2 Checklist
 
-## Week 1 Deliverables & Checklist
-
-- [x] `lookup_order_status(order_id: str) -> dict` backed by 6 sample orders
-- [x] JSON tool schema definitions wired into the Gemini Interactions API request
-- [x] Glue code inspecting raw responses, executing requested tools, and returning `function_result`
-- [x] Stretch goal: `lookup_customer(email: str) -> dict` with multi-round tool chaining
-- [x] Unknown order ID returns `{"found": false, ...}` so the model reports it honestly
-- [x] `.env` excluded via `.gitignore` (only `.env.example` is tracked)
-- [x] `README.md` explaining tool calling end to end
+- [x] `tickets.json` with 12 realistic support tickets
+- [x] `classify_ticket_category`, `check_refund_eligibility`, and `lookup_order_status` wired into the agent
+- [x] Stretch goal: `escalate_to_human(reason)` with batch escalation count
+- [x] Explicit system prompt guiding tool selection & grounding
+- [x] Multi-round tool-calling loop with logged tool calls and `max_rounds` safety cap
+- [x] `--test-safety-cap` verification command
+- [x] Updated README documenting the toolset and loop
 
 ## References
 
