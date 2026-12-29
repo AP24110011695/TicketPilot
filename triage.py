@@ -14,8 +14,26 @@ from dotenv import load_dotenv
 from google import genai
 
 from agent import DEFAULT_MAX_ROUNDS, DEFAULT_MODEL, triage_ticket
+import rag
 
 TICKETS_PATH = Path(__file__).parent / "tickets.json"
+
+UNKNOWN_POLICY_TICKET = {
+    "ticket_id": "T-POLICY-UNKNOWN",
+    "subject": "Cryptocurrency refund and price-match policy?",
+    "customer_email": "guest.user@example.com",
+    "order_id": None,
+    "body": (
+        "Do you offer retroactive competitor price matching within 60 days, and can "
+        "I receive a refund in Bitcoin instead of my original credit card?"
+    ),
+}
+
+TRICKY_TOP_K_QUERIES = [
+    "My order is delayed due to weather, can I get a refund and how many days does it take?",
+    "I see two identical pending charges on my card after cancelling an order.",
+    "My headphones arrived dead-on-arrival after 2 weeks — warranty replacement or refund?",
+]
 
 
 def build_client() -> genai.Client:
@@ -39,14 +57,45 @@ def load_tickets(path: Path = TICKETS_PATH) -> list[dict[str, Any]]:
 
 def print_result(result: dict[str, Any]) -> None:
     tools_str = ", ".join(result["tools_called"]) if result["tools_called"] else "none"
-    print(f"  Category:     {result['category']}")
-    print(f"  Tools Called: {tools_str}")
-    print(f"  Rounds Used:  {result['rounds_used']} (cap hit: {result['hit_safety_cap']})")
+    sources_str = ", ".join(result.get("policy_sources", [])) or "none"
+    print(f"  Category:       {result['category']}")
+    print(f"  Tools Called:   {tools_str}")
+    print(f"  Policy Sources: {sources_str}")
+    print(f"  Rounds Used:    {result['rounds_used']} (cap hit: {result['hit_safety_cap']})")
     if result["escalated"]:
-        print(f"  Escalated:    YES ({result['escalation_reason']})")
+        print(f"  Escalated:      YES ({result['escalation_reason']})")
     print("  Agent Output:")
     for line in result["draft_reply"].splitlines():
         print(f"    {line}")
+    print("-" * 65)
+
+
+def run_unknown_policy_test(client: genai.Client, model: str, max_rounds: int) -> None:
+    """Verify the agent honestly says it cannot confirm policies not in the docs."""
+    print("\n=== Unknown Policy Grounding Test ===")
+    result = triage_ticket(
+        client,
+        UNKNOWN_POLICY_TICKET,
+        model=model,
+        max_rounds=max_rounds,
+    )
+    print_result(result)
+
+
+def run_top_k_comparison(client: genai.Client) -> None:
+    """Stretch goal: compare retrieved policy chunks at top_k=1 vs top_k=3."""
+    print("\n=== RAG top_k Sensitivity Test (top_k=1 vs top_k=3) ===")
+    rag.set_client(client)
+    for idx, query in enumerate(TRICKY_TOP_K_QUERIES, start=1):
+        print(f"\n[{idx}] Query: {query}")
+        for k in (1, 3):
+            res = rag.search_policy_docs(query=query, top_k=k, client=client)
+            chunks = [f"{r['chunk_id']} ({r['score']})" for r in res["results"]]
+            cache = res["cache_stats"]
+            print(
+                f"  top_k={k}: {chunks} "
+                f"[cache hits={cache.get('cache_hits', 0)}, misses={cache.get('cache_misses', 0)}]"
+            )
     print("-" * 65)
 
 
@@ -107,6 +156,16 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Run a deliberately confusing ticket to verify the safety cap stops the loop.",
     )
+    parser.add_argument(
+        "--test-unknown-policy",
+        action="store_true",
+        help="Run a ticket asking about a policy not in policies/ to verify honest 'cannot confirm' behavior.",
+    )
+    parser.add_argument(
+        "--compare-top-k",
+        action="store_true",
+        help="Stretch goal: compare policy retrieval at top_k=1 vs top_k=3 on 3 tricky queries.",
+    )
     return parser.parse_args()
 
 
@@ -117,12 +176,20 @@ def main() -> None:
     model = args.model or DEFAULT_MODEL
 
     print(
-        f"TicketPilot Week 2 | Model: {model} | Max Rounds: {args.max_rounds}"
+        f"TicketPilot Week 3 | Model: {model} | Max Rounds: {args.max_rounds}"
     )
     print("=" * 65)
 
     if args.test_safety_cap:
         run_safety_cap_test(client, model=model, max_rounds=args.max_rounds)
+        return
+
+    if args.test_unknown_policy:
+        run_unknown_policy_test(client, model=model, max_rounds=args.max_rounds)
+        return
+
+    if args.compare_top_k:
+        run_top_k_comparison(client)
         return
 
     tickets = load_tickets()

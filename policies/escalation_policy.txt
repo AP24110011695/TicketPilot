@@ -1,0 +1,17 @@
+Escalation Policy (Effective 2026)
+
+1. Mandatory Human Escalation Triggers:
+Automated triage agents MUST immediately call `escalate_to_human` and route the ticket to queue `human_support_tier_2` for any of the following:
+- Legal threats, attorney references, or regulatory complaints.
+- Unauthorized charge claims, suspected account takeover, or fraud reports.
+- Threats of bank chargebacks or payment disputes.
+- Custom enterprise procurement, bulk volume pricing, or annual contract negotiations.
+- Any policy question not covered by the official internal policy documents.
+
+2. Response Time SLA for Escalated Tickets:
+- Critical / Legal / Fraud escalations: Human specialist response within 2 business hours.
+- Enterprise / Procurement escalations: Account manager response within 1 business day.
+- General manual-review escalations: Tier 2 response within 24 hours.
+
+3. Tone and Promises:
+When escalating a ticket, agents must acknowledge the concern politely, confirm that a senior specialist will review the case, and must NEVER promise a specific refund, settlement, or legal outcome before human review.

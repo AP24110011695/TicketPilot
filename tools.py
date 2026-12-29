@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
+import rag
+
 # Sample hardcoded orders database (6 fake orders)
 ORDERS: dict[str, dict[str, Any]] = {
     "A123": {
@@ -308,6 +310,11 @@ def escalate_to_human(reason: str) -> dict[str, Any]:
     }
 
 
+def search_policy_docs(query: str, top_k: int = 3) -> dict[str, Any]:
+    """Search company policy documents for rules relevant to the query."""
+    return rag.search_policy_docs(query=query, top_k=top_k)
+
+
 # Tool schemas in the Google Gemini Interactions API format
 TOOL_DECLARATIONS: list[dict[str, Any]] = [
     {
@@ -402,6 +409,30 @@ TOOL_DECLARATIONS: list[dict[str, Any]] = [
             "required": ["reason"],
         },
     },
+    {
+        "type": "function",
+        "name": "search_policy_docs",
+        "description": (
+            "Search the internal company policy knowledge base (refund, shipping, "
+            "escalation, warranty, and billing policies) using semantic retrieval. "
+            "Always call this before drafting any reply that mentions a refund rule, "
+            "deadline, return window, shipping timeline, warranty, invoice, or policy."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "Natural-language policy question or topic to search for.",
+                },
+                "top_k": {
+                    "type": "integer",
+                    "description": "Number of policy chunks to return (default 3, max 5).",
+                },
+            },
+            "required": ["query"],
+        },
+    },
 ]
 
 TOOL_REGISTRY: dict[str, Callable[..., dict[str, Any]]] = {
@@ -410,4 +441,5 @@ TOOL_REGISTRY: dict[str, Callable[..., dict[str, Any]]] = {
     "classify_ticket_category": classify_ticket_category,
     "check_refund_eligibility": check_refund_eligibility,
     "escalate_to_human": escalate_to_human,
+    "search_policy_docs": search_policy_docs,
 }

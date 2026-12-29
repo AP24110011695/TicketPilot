@@ -1,0 +1,17 @@
+Shipping and Delivery Policy (Effective 2026)
+
+1. Order Processing Time:
+Standard orders are packed and handed to carriers within 1 to 2 business days (Monday through Friday, excluding public holidays).
+
+2. Domestic Delivery Estimates:
+- Standard Shipping (UPS Standard / FedEx Ground): 4 to 7 business days after dispatch.
+- Express Shipping (BlueDart Express / DHL Express): 2 to 3 business days after dispatch.
+
+3. Tracking Information:
+Once an order leaves the warehouse, a carrier tracking number is attached to the order record. Tracking links may take up to 24 hours to show the first carrier scan.
+
+4. Carrier Delays and Weather Disruptions:
+Weather events, customs inspections, or regional hub disruptions can extend delivery estimates by 2 to 5 business days. Affected customers qualify for a full refund or free replacement if they prefer not to wait.
+
+5. Missing or Unknown Order IDs:
+If an order ID cannot be found in our system, support must not estimate a delivery date. Customers should verify the order confirmation email or share the email address used at checkout so support can locate recent orders.

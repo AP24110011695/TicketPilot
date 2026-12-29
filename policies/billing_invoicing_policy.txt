@@ -1,0 +1,13 @@
+Billing and Invoicing Policy (Effective 2026)
+
+1. Itemized Receipts and Tax Invoices:
+Customers can download itemized PDF receipts and tax invoices from the Account > Billing History page for up to 24 months after payment. Pro plan subscribers receive VAT/GST-compliant invoices automatically by email after each billing cycle.
+
+2. Duplicate or Pending Charges:
+Two identical pending entries on a card statement usually represent a temporary authorization hold plus the final capture, or a hold from a cancelled order. Pending holds drop off automatically within 3 to 5 business days. If both charges post as settled (not pending), support must escalate to billing review.
+
+3. Accepted Payment Methods:
+We accept major credit/debit cards (Visa, Mastercard, American Express) and supported regional bank transfers. Payment method changes take effect on the next billing cycle.
+
+4. Billing Discrepancies:
+If a customer reports a settled overcharge or an unrecognized charge, the ticket must be escalated to `human_support_tier_2` for verification.

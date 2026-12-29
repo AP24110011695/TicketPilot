@@ -9,6 +9,7 @@ from typing import Any
 
 from google import genai
 
+import rag
 from tools import TOOL_DECLARATIONS, TOOL_REGISTRY
 
 logger = logging.getLogger("ticketpilot.agent")
@@ -18,20 +19,22 @@ DEFAULT_MAX_ROUNDS = 5
 
 SYSTEM_PROMPT = """You are TicketPilot, an AI support ticket triage agent.
 
-Your job is to read an incoming support ticket, gather all needed context using tools, and then produce a concise, helpful response for the support team.
+Your job is to read an incoming support ticket, gather all needed context using tools, ground every policy statement in retrieved policy documents, and produce a concise, traceable response.
 
 Rules you MUST follow:
 1. Always call `classify_ticket_category` with the ticket subject and body first.
 2. If the ticket mentions an order ID, call `lookup_order_status` for that order.
 3. If the ticket asks about a refund, cancellation, return, or double charge involving an order ID, ALWAYS call BOTH `lookup_order_status` AND `check_refund_eligibility` before replying.
-4. If the ticket has no order ID but asks about the customer's recent order and includes an email address, call `lookup_customer` first, then `lookup_order_status` for their most recent order ID.
-5. Call `escalate_to_human` for legal threats, unauthorized charges/fraud, chargebacks, enterprise contract requests, or any situation you cannot safely resolve with tools.
-6. Never invent order statuses, tracking numbers, or refund approvals that did not come from a tool result. If an order is not found, state that honestly.
+4. If the ticket mentions or implies ANY policy topic (refund, return window, deadline, processing timeline, shipping time, warranty, invoice/receipt, billing charge, or escalation), ALWAYS call `search_policy_docs` before drafting your reply.
+5. If the ticket has no order ID but asks about the customer's recent order and includes an email address, call `lookup_customer` first, then `lookup_order_status` for their most recent order ID.
+6. Call `escalate_to_human` for legal threats, unauthorized charges/fraud, chargebacks, enterprise contract requests, or any situation you cannot safely resolve with tools.
+7. NEVER invent order statuses, tracking numbers, or policy rules. If the retrieved policy chunks do NOT cover the customer's policy question, explicitly say you "cannot confirm" that policy and do NOT fabricate a rule.
 
 Final output format (use these exact labels):
 Category: <billing | shipping | bug | other>
 Escalated: <yes | no>
-Draft Reply: <short, polite, grounded reply to the customer>
+Policy Sources: <comma-separated chunk_id values used, e.g. refund_policy#chunk-1, or none>
+Draft Reply: <short, polite, grounded reply citing concrete rules from the retrieved chunks>
 """
 
 
@@ -90,8 +93,10 @@ def triage_ticket(
     """Run the multi-round tool-calling loop for a single support ticket."""
     ticket_id = ticket.get("ticket_id", "UNKNOWN")
     prompt = _format_ticket_prompt(ticket)
+    rag.set_client(client)
 
     tool_trace: list[dict[str, Any]] = []
+    policy_sources: list[str] = []
     escalated = False
     escalation_reason: str | None = None
     rounds_used = 0
@@ -137,12 +142,29 @@ def triage_ticket(
             if tool_name == "escalate_to_human" and result.get("escalated"):
                 escalated = True
                 escalation_reason = result.get("reason")
+            elif tool_name == "search_policy_docs":
+                for item in result.get("results", []):
+                    cid = item.get("chunk_id")
+                    if cid and cid not in policy_sources:
+                        policy_sources.append(cid)
 
             if verbose:
-                print(
-                    f"  [Round {round_num}] {tool_name}({json.dumps(tool_args)}) "
-                    f"-> {json.dumps(result)}"
-                )
+                if tool_name == "search_policy_docs":
+                    retrieved = [
+                        f"{r.get('chunk_id')} ({r.get('score')})"
+                        for r in result.get("results", [])
+                    ]
+                    cache_stats = result.get("cache_stats", {})
+                    print(
+                        f"  [Round {round_num}] search_policy_docs({json.dumps(tool_args)}) "
+                        f"-> {retrieved} [cache hits={cache_stats.get('cache_hits', 0)}, "
+                        f"misses={cache_stats.get('cache_misses', 0)}]"
+                    )
+                else:
+                    print(
+                        f"  [Round {round_num}] {tool_name}({json.dumps(tool_args)}) "
+                        f"-> {json.dumps(result)}"
+                    )
 
             function_results.append(
                 {
@@ -190,6 +212,7 @@ def triage_ticket(
         "subject": ticket.get("subject", ""),
         "category": category,
         "tools_called": [entry["tool"] for entry in tool_trace],
+        "policy_sources": policy_sources,
         "tool_trace": tool_trace,
         "escalated": escalated,
         "escalation_reason": escalation_reason,

@@ -22,3 +22,6 @@ Thumbs.db
 
 # Local LinkedIn screenshots
 linkedin_screenshots/
+
+# Generated RAG embeddings cache
+policy_embeddings_cache.json
