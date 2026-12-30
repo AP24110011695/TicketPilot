@@ -63,10 +63,11 @@ def run_evaluation(limit: int | None = None) -> int:
     total = len(tickets)
     failures: list[tuple[str, list[str]]] = []
 
-    print(f"TicketPilot Evaluation Suite | Running {total} eval ticket(s) via POST /triage")
-    print("=" * 72)
+    print(f"TicketPilot Evaluation Suite | Running {total} eval ticket(s) via POST /triage", flush=True)
+    print("=" * 72, flush=True)
 
-    for ticket in tickets:
+    for idx, ticket in enumerate(tickets, start=1):
+        print(f"  ({idx}/{total}) Evaluating {ticket['ticket_id']}...", end=" ", flush=True)
         payload = {
             "ticket_id": ticket["ticket_id"],
             "subject": ticket["subject"],
@@ -77,7 +78,7 @@ def run_evaluation(limit: int | None = None) -> int:
         resp = client.post("/triage", json=payload)
         if resp.status_code != 200:
             failures.append((ticket["ticket_id"], [f"HTTP {resp.status_code}: {resp.text}"]))
-            print(f"[FAIL] {ticket['ticket_id']} | HTTP {resp.status_code}: {resp.text}")
+            print(f"[FAIL] {ticket['ticket_id']} | HTTP {resp.status_code}: {resp.text}", flush=True)
             continue
 
         actual = resp.json()
@@ -94,10 +95,11 @@ def run_evaluation(limit: int | None = None) -> int:
         print(
             f"[{status}] {ticket['ticket_id']} | cat={actual['category']} "
             f"| esc={actual['escalated']}{guardrail_tag} | tools=[{tools_str}] "
-            f"| sources=[{sources_str}] | {actual['latency_ms']}ms"
+            f"| sources=[{sources_str}] | {actual['latency_ms']}ms",
+            flush=True,
         )
         if issues:
-            print(f"       -> {', '.join(issues)}")
+            print(f"       -> {', '.join(issues)}", flush=True)
 
     accuracy = (passed / total * 100.0) if total else 0.0
     print("=" * 72)
