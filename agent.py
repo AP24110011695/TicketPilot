@@ -17,6 +17,76 @@ logger = logging.getLogger("ticketpilot.agent")
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_MAX_ROUNDS = 5
 
+POLICY_TOPIC_KEYWORDS = (
+    "refund",
+    "return",
+    "policy",
+    "warranty",
+    "invoice",
+    "receipt",
+    "deadline",
+    "window",
+    "charge",
+    "chargeback",
+    "cancellation",
+    "replacement",
+    "delivery estimate",
+    "shipping time",
+)
+
+
+def is_policy_related_ticket(ticket: dict[str, Any]) -> bool:
+    """Return True if a ticket asks about a policy-sensitive topic."""
+    combined = f"{ticket.get('subject', '')} {ticket.get('body', '')}".lower()
+    return any(kw in combined for kw in POLICY_TOPIC_KEYWORDS)
+
+
+def apply_guardrails(
+    ticket: dict[str, Any],
+    category: str,
+    tools_called: list[str],
+    tool_trace: list[dict[str, Any]],
+    escalated: bool,
+    escalation_reason: str | None,
+) -> tuple[bool, str | None, bool, str | None]:
+    """Enforce safe failure guardrails on low-confidence or ungrounded triage decisions.
+
+    Returns (escalated, escalation_reason, guardrail_triggered, guardrail_reason).
+    """
+    if escalated:
+        return True, escalation_reason, False, None
+
+    # Guardrail 1: Zero tools called on a policy-related ticket
+    if is_policy_related_ticket(ticket) and len(tools_called) == 0:
+        reason = "Guardrail: zero tools called on a policy-related ticket."
+        return True, reason, True, reason
+
+    # Guardrail 2: Policy-related ticket answered without consulting search_policy_docs
+    if is_policy_related_ticket(ticket) and "search_policy_docs" not in tools_called:
+        reason = "Guardrail: policy-related ticket answered without calling search_policy_docs."
+        return True, reason, True, reason
+
+    # Guardrail 3: Low-confidence classification (category='other' with no matched keywords)
+    classifier_calls = [
+        entry["result"]
+        for entry in tool_trace
+        if entry["tool"] == "classify_ticket_category"
+    ]
+    low_confidence = False
+    if category == "other":
+        if not classifier_calls:
+            low_confidence = True
+        else:
+            last_cls = classifier_calls[-1]
+            if last_cls.get("category") == "other" and not last_cls.get("matched_keywords"):
+                low_confidence = True
+
+    if low_confidence:
+        reason = "Guardrail: low-confidence ticket classification ('other' with no keyword matches)."
+        return True, reason, True, reason
+
+    return False, escalation_reason, False, None
+
 SYSTEM_PROMPT = """You are TicketPilot, an AI support ticket triage agent.
 
 Your job is to read an incoming support ticket, gather all needed context using tools, ground every policy statement in retrieved policy documents, and produce a concise, traceable response.
@@ -206,16 +276,39 @@ def triage_ticket(
         )
 
     category = _extract_category(final_text, tool_trace)
+    tools_called = [entry["tool"] for entry in tool_trace]
+
+    escalated, escalation_reason, guardrail_triggered, guardrail_reason = apply_guardrails(
+        ticket=ticket,
+        category=category,
+        tools_called=tools_called,
+        tool_trace=tool_trace,
+        escalated=escalated,
+        escalation_reason=escalation_reason,
+    )
+    if guardrail_triggered:
+        logger.warning("Guardrail triggered for %s: %s", ticket_id, guardrail_reason)
+        if verbose:
+            print(f"  [GUARDRAIL] {guardrail_reason} -> forcing escalate_to_human.")
+        final_text = (
+            f"Category: {category}\n"
+            f"Escalated: yes\n"
+            f"Policy Sources: {', '.join(policy_sources) if policy_sources else 'none'}\n"
+            f"Draft Reply: This ticket requires manual review ({guardrail_reason}) "
+            f"and has been escalated to our Tier 2 human support team."
+        )
 
     return {
         "ticket_id": ticket_id,
         "subject": ticket.get("subject", ""),
         "category": category,
-        "tools_called": [entry["tool"] for entry in tool_trace],
+        "tools_called": tools_called,
         "policy_sources": policy_sources,
         "tool_trace": tool_trace,
         "escalated": escalated,
         "escalation_reason": escalation_reason,
+        "guardrail_triggered": guardrail_triggered,
+        "guardrail_reason": guardrail_reason,
         "rounds_used": rounds_used,
         "hit_safety_cap": hit_safety_cap,
         "draft_reply": final_text.strip(),

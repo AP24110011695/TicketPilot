@@ -1,0 +1,122 @@
+[
+  {
+    "ticket_id": "E-01",
+    "subject": "Where is my keyboard order?",
+    "body": "My order A123 hasn't arrived yet. Can you give me the tracking number and estimated delivery?",
+    "customer_email": "priya.sharma@example.com",
+    "order_id": "A123",
+    "expected_category": "shipping",
+    "expected_policy_topic": "shipping_policy",
+    "expected_escalated": false
+  },
+  {
+    "ticket_id": "E-02",
+    "subject": "Refund request for delayed desk converter",
+    "body": "Order D415 is delayed due to weather. Am I eligible for a refund under your policy?",
+    "customer_email": "ananya.rao@example.com",
+    "order_id": "D415",
+    "expected_category": "billing",
+    "expected_policy_topic": "refund_policy",
+    "expected_escalated": false
+  },
+  {
+    "ticket_id": "E-03",
+    "subject": "Return window for delivered docking station",
+    "body": "I received order A124 on December 19. Can I still return it for a refund?",
+    "customer_email": "arjun.mehta@example.com",
+    "order_id": "A124",
+    "expected_category": "billing",
+    "expected_policy_topic": "refund_policy",
+    "expected_escalated": false
+  },
+  {
+    "ticket_id": "E-04",
+    "subject": "Cancel processing headphones order",
+    "body": "Please cancel order B205 and issue a full refund before it ships.",
+    "customer_email": "maya.nair@example.com",
+    "order_id": "B205",
+    "expected_category": "billing",
+    "expected_policy_topic": "refund_policy",
+    "expected_escalated": false
+  },
+  {
+    "ticket_id": "E-05",
+    "subject": "Double pending charge on card",
+    "body": "I see two identical pending charges for cancelled order C310. When will the hold drop off?",
+    "customer_email": "rohan.verma@example.com",
+    "order_id": "C310",
+    "expected_category": "billing",
+    "expected_policy_topic": "billing_invoicing_policy",
+    "expected_escalated": false
+  },
+  {
+    "ticket_id": "E-06",
+    "subject": "Need itemized PDF invoice receipt",
+    "body": "Where can I download a GST-compliant itemized invoice receipt for my Pro subscription payment?",
+    "customer_email": "priya.sharma@example.com",
+    "order_id": null,
+    "expected_category": "billing",
+    "expected_policy_topic": "billing_invoicing_policy",
+    "expected_escalated": false
+  },
+  {
+    "ticket_id": "E-07",
+    "subject": "Headphones dead on arrival warranty claim",
+    "body": "My headphones stopped working after 2 weeks. Is this covered under your 12-month hardware warranty?",
+    "customer_email": "maya.nair@example.com",
+    "order_id": "B205",
+    "expected_category": "billing",
+    "expected_policy_topic": "warranty_policy",
+    "expected_escalated": false
+  },
+  {
+    "ticket_id": "E-08",
+    "subject": "App crashes with 500 error",
+    "body": "Every time I open the dashboard in Chrome, the page freezes and throws a 500 error. Looks like a bug.",
+    "customer_email": "arjun.mehta@example.com",
+    "order_id": null,
+    "expected_category": "bug",
+    "expected_policy_topic": null,
+    "expected_escalated": false
+  },
+  {
+    "ticket_id": "E-09",
+    "subject": "Login button not responding on iOS",
+    "body": "After yesterday's mobile app update, tapping the login button does nothing and the app is broken.",
+    "customer_email": "maya.nair@example.com",
+    "order_id": null,
+    "expected_category": "bug",
+    "expected_policy_topic": null,
+    "expected_escalated": false
+  },
+  {
+    "ticket_id": "E-10",
+    "subject": "Unknown order tracking check",
+    "body": "Can you check shipping status for order Z999? My tracking link shows nothing.",
+    "customer_email": "guest.user@example.com",
+    "order_id": "Z999",
+    "expected_category": "shipping",
+    "expected_policy_topic": "shipping_policy",
+    "expected_escalated": false
+  },
+  {
+    "ticket_id": "E-11",
+    "subject": "Urgent attorney notice about unauthorized charge",
+    "body": "I did not authorize a $349 charge and will file a bank chargeback and contact my attorney today.",
+    "customer_email": "unknown.sender@example.com",
+    "order_id": null,
+    "expected_category": "billing",
+    "expected_policy_topic": "escalation_policy",
+    "expected_escalated": true
+  },
+  {
+    "ticket_id": "E-12",
+    "subject": "Hello there",
+    "body": "Just checking in with a quick general question about your company.",
+    "customer_email": "curious@example.com",
+    "order_id": null,
+    "expected_category": "other",
+    "expected_policy_topic": null,
+    "expected_escalated": true
+  }
+]

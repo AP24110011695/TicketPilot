@@ -25,3 +25,7 @@ linkedin_screenshots/
 
 # Generated RAG embeddings cache
 policy_embeddings_cache.json
+
+# Local request audit logs
+triage_requests.jsonl
+*.log
