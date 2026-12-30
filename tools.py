@@ -130,6 +130,9 @@ CATEGORY_KEYWORDS: dict[str, list[str]] = {
         "reimbursement",
         "tax",
         "pricing",
+        "warranty",
+        "replacement",
+        "dead on arrival",
     ],
     "shipping": [
         "shipping",
